@@ -3,30 +3,66 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>구글 시트 고속 로딩 웹앱</title>
+  <title>연수 자료 허브</title>
   <style>
+    * { box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
-      max-width: 900px;
-      margin: 40px auto;
-      padding: 0 20px;
-      background-color: #f8f9fa;
-      color: #333;
+      max-width: 1000px;
+      margin: 30px auto;
+      padding: 0 16px;
+      background-color: #f4f6f9;
+      color: #222;
     }
     .header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .header h2 {
+      margin: 0;
+      font-size: 1.4rem;
     }
     #status {
       font-size: 0.85rem;
-      color: #666;
+      color: #555;
+      background: #e9ecef;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      background: #fff;
+      color: #444;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      background: #eef2ff;
+      color: #1d4ed8;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #fff;
     }
     .card {
       background: #fff;
       border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
       padding: 20px;
       overflow-x: auto;
     }
@@ -39,10 +75,24 @@
       padding: 12px;
       border-bottom: 1px solid #eee;
       text-align: left;
+      word-break: keep-all;
     }
     th {
-      background-color: #f1f3f5;
+      background-color: #f8fafc;
       font-weight: 600;
+      color: #334155;
+      white-space: nowrap;
+    }
+    tr:hover td {
+      background-color: #f8fafc;
+    }
+    a.cell-link {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    a.cell-link:hover {
+      text-decoration: underline;
     }
     .loading {
       text-align: center;
@@ -54,9 +104,11 @@
 <body>
 
   <div class="header">
-    <h2>📋 자료 목록</h2>
+    <h2>📋 자료 및 안내 목록</h2>
     <span id="status">불러오는 중...</span>
   </div>
+
+  <div class="tabs" id="tabs"></div>
 
   <div class="card" id="content">
     <div class="loading">데이터를 불러오고 있습니다...</div>
@@ -64,26 +116,48 @@
 
   <script>
     // ★ 배포한 Apps Script 웹앱 URL을 여기에 넣어주세요.
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxM2jgR5W5nx5c1tjCRP1n4Ae5psl7T6A3WSjIIntR17Mc0RQXnwy7tXg8JLUIiAB16/exec';
-    const LOCAL_CACHE_KEY = 'MY_WEBAPP_DATA_V1';
+    const API_URL = 'https://kuro095-gif.github.io/zoom-hub/';
+    const LOCAL_CACHE_KEY = 'MY_WEBAPP_MULTI_SHEET_V1';
 
+    // 화면에 표시할 탭 순서 (설정 탭은 내부 관리용이므로 제외, 필요하면 '설정' 추가)
+    const DISPLAY_TABS = ['일정', '공지', '자료·영상', '공유게시판'];
+
+    let allSheetsData = {};
+    let currentTab = DISPLAY_TABS[0];
+
+    const tabsEl = document.getElementById('tabs');
     const contentEl = document.getElementById('content');
     const statusEl = document.getElementById('status');
 
-    // 화면에 표를 그리는 함수
-    function renderScreen(rows) {
-      if (!rows || rows.length === 0) {
-        contentEl.innerHTML = '<div class="loading">표시할 데이터가 없습니다.</div>';
-        return;
-      }
+    function renderTabs() {
+      tabsEl.innerHTML = DISPLAY_TABS.map(tabName => `
+        <button class="tab-btn ${tabName === currentTab ? 'active' : ''}" data-tab="${tabName}">
+          ${escapeHtml(tabName)}
+        </button>
+      `).join('');
 
-      if (rows.error) {
-        contentEl.innerHTML = `<div class="loading">오류: ${rows.error}</div>`;
+      tabsEl.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentTab = btn.dataset.tab;
+          renderTabs();
+          renderTable(allSheetsData[currentTab]);
+        });
+      });
+    }
+
+    function renderTable(rows) {
+      if (!rows || rows.length === 0) {
+        contentEl.innerHTML = `<div class="loading">'${escapeHtml(currentTab)}' 탭에 표시할 데이터가 없습니다.</div>`;
         return;
       }
 
       const headers = rows[0];
-      const bodyRows = rows.slice(1);
+      const bodyRows = rows.slice(1).filter(row => row.some(cell => String(cell).trim() !== ''));
+
+      if (bodyRows.length === 0) {
+        contentEl.innerHTML = `<div class="loading">'${escapeHtml(currentTab)}' 탭에 등록된 내용이 아직 없습니다.</div>`;
+        return;
+      }
 
       let html = '<table><thead><tr>';
       headers.forEach(h => {
@@ -94,7 +168,7 @@
       bodyRows.forEach(row => {
         html += '<tr>';
         row.forEach(cell => {
-          html += `<td>${escapeHtml(cell)}</td>`;
+          html += `<td>${formatCell(cell)}</td>`;
         });
         html += '</tr>';
       });
@@ -103,29 +177,48 @@
       contentEl.innerHTML = html;
     }
 
-    // XSS 방지용 간단한 문자 치환
     function escapeHtml(text) {
       return String(text ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    // 데이터 로드 (브라우저 캐시 우선 -> 백그라운드 최신화)
+    // 셀 내용이 링크(http/https)이면 자동으로 클릭 가능한 버튼/링크로 변환
+    function formatCell(text) {
+      const str = String(text ?? '').trim();
+      if (/^https?:\/\//i.test(str)) {
+        const safeUrl = escapeHtml(str);
+        return `<a class="cell-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">열기 ↗</a>`;
+      }
+      return escapeHtml(str).replace(/\n/g, '<br>');
+    }
+
+    function applyData(data) {
+      if (data.error) {
+        contentEl.innerHTML = `<div class="loading">오류: ${escapeHtml(data.error)}</div>`;
+        return;
+      }
+      allSheetsData = data.sheets || {};
+      renderTabs();
+      renderTable(allSheetsData[currentTab]);
+    }
+
     async function loadData() {
       const localData = localStorage.getItem(LOCAL_CACHE_KEY);
 
-      // 1. 저장된 캐시가 있으면 0.1초 만에 즉시 화면 표시
+      // 1. 브라우저 캐시가 있으면 0.1초 만에 즉시 표시
       if (localData) {
         try {
-          renderScreen(JSON.parse(localData));
+          applyData(JSON.parse(localData));
           statusEl.textContent = '최신 데이터 확인 중...';
         } catch (e) {
           localStorage.removeItem(LOCAL_CACHE_KEY);
         }
       }
 
-      // 2. 백그라운드에서 Apps Script 최신 데이터 요청
+      // 2. 백그라운드에서 최신 데이터 받아오기
       try {
         const response = await fetch(API_URL);
         if (!response.ok) throw new Error('네트워크 응답 오류');
@@ -133,10 +226,10 @@
         const freshData = await response.json();
         const freshDataString = JSON.stringify(freshData);
 
-        // 3. 기존 데이터와 다를 때만 저장 및 화면 갱신
+        // 3. 바뀐 내용이 있을 때만 저장 및 화면 갱신
         if (localData !== freshDataString) {
           localStorage.setItem(LOCAL_CACHE_KEY, freshDataString);
-          renderScreen(freshData);
+          applyData(freshData);
         }
         statusEl.textContent = '최신 상태';
       } catch (error) {
