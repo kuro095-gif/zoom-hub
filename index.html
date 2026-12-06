@@ -1479,7 +1479,9 @@
     function selectMaterialTab(docs, filter) {
       if (filter === "GitHub 선택 심화") return docs.filter(isGitHubLearningMaterial);
       const normal = docs.filter(m => !isGitHubLearningMaterial(m));
-      return filter === "전체" ? normal : normal.filter(m => m.session === filter);
+      if (filter === "전체") return normal;
+      if (filter === "1일차" || filter === "2일차") return normal.filter(m => m.session === filter || m.session === "공통");
+      return normal.filter(m => m.session === filter);
     }
 
     function renderMaterials(allMaterials) {
