@@ -886,6 +886,18 @@
     .code-dialog-actions .btn{flex:1;min-height:44px;justify-content:center}
     .code-dialog-status{padding:0 22px 14px;min-height:18px;color:var(--muted,#64666d);font-size:.85rem}
     @media(max-width:540px){.code-dialog-head{padding:14px}.code-dialog-info,.code-dialog-body{margin-left:14px;margin-right:14px}.code-dialog-actions{padding:10px 14px}.code-dialog-status{padding:0 14px 12px}.code-dialog-body{padding:12px}.material-item .code-card-actions .btn{font-size:.78rem}}
+
+    /* Workshop artifact shortcut */
+    .artifact-quick-link{display:flex;align-items:center;gap:16px;margin:0 0 20px;padding:18px 20px;border:1px solid #dfcbb8;border-radius:18px;background:linear-gradient(115deg,#fff7ed,#fbf2e8);color:#503a2e;text-decoration:none;box-shadow:0 4px 14px rgba(120,80,45,.06);transition:background .15s,box-shadow .15s,border-color .15s}
+    .artifact-quick-link:hover{background:#fff2e4;border-color:#c99670;box-shadow:0 6px 18px rgba(120,80,45,.12)}
+    .artifact-quick-link:focus-visible{outline:3px solid #95613f;outline-offset:3px}
+    .artifact-quick-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:15px;background:#f0d9c5;color:#985b39;font-size:30px;line-height:1}
+    .artifact-quick-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+    .artifact-quick-label{font-size:.72rem;letter-spacing:.05em;font-weight:700;color:#865334}
+    .artifact-quick-copy strong{font-size:1.14rem;font-weight:750;line-height:1.4;color:#493225}
+    .artifact-quick-desc{font-size:.83rem;color:#735c4d;line-height:1.5}
+    .artifact-quick-action{flex-shrink:0;background:#975d3e;color:white;border-radius:12px;padding:12px 16px;font-size:.88rem;font-weight:700;white-space:nowrap}
+    @media(max-width:540px){.artifact-quick-link{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:14px}.artifact-quick-icon{width:44px;height:44px;flex-basis:44px;font-size:26px}.artifact-quick-action{grid-column:1/-1;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px}.artifact-quick-copy strong{font-size:1.05rem}}
   </style>
 </head>
 <body>
@@ -978,6 +990,16 @@
           <p class="section-desc">강의자료와 녹화 영상을 한곳에서 바로 내려받거나 열람하세요.</p>
         </div>
       </div>
+      <!-- Quick link for workshop participants, above the resource filters -->
+      <a class="artifact-quick-link" href="https://claude.ai/artifact/T4WTJJfokbHEprLQQTsNLh#how" target="_blank" rel="noopener noreferrer" aria-label="Claude 아티팩트 바로가기 (새 탭)">
+        <span class="artifact-quick-icon" aria-hidden="true">✳</span>
+        <span class="artifact-quick-copy">
+          <span class="artifact-quick-label">실습 바로가기</span>
+          <strong>Claude 아티팩트</strong>
+          <span class="artifact-quick-desc">연수생 실습용 링크 · 새 탭에서 열기</span>
+        </span>
+        <span class="artifact-quick-action">바로 열기 <span aria-hidden="true">↗</span></span>
+      </a>
       <div class="tabs" id="material-tabs">
         <button type="button" class="tab-btn active" data-filter="전체">전체</button>
         <button type="button" class="tab-btn" data-filter="공통">공통 자료</button>
