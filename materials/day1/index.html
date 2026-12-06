@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <style>
+    /* 배경과 장식은 파란색 계열, 모든 글씨는 검은색입니다. */
+    * { box-sizing: border-box; color: #000; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #eff6ff;
+      font-family: system-ui, -apple-system, "맑은 고딕", sans-serif;
+      font-size: 18px;
+      line-height: 1.6;
+    }
+    main {
+      width: 100%;
+      max-width: 560px;
+      margin: 20px auto;
+      padding: clamp(20px, 5vw, 36px);
+      background: #dbeafe;
+      border: 2px solid #60a5fa;
+      border-radius: 24px;
+      text-align: center;
+    }
+    h1 { margin: 0 0 16px; font-size: clamp(28px, 7vw, 40px); }
+    h2 { margin: 12px 0; font-size: 28px; }
+    p { margin: 12px 0; overflow-wrap: anywhere; }
+    button, input { font: inherit; }
+    button {
+      width: 100%;
+      min-height: 56px;
+      padding: 12px 16px;
+      border: 2px solid #2563eb;
+      border-radius: 14px;
+      background: #60a5fa;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:hover:not(:disabled) { background: #93c5fd; }
+    button:disabled {
+      background: #bfdbfe;
+      border-color: #93c5fd;
+      opacity: 1;
+      cursor: default;
+    }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 4px;
+    }
+    .accent { background: #93c5fd; }
+    .info {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #bfdbfe;
+      font-weight: 700;
+    }
+    .question { margin: 24px 0; font-size: clamp(32px, 9vw, 52px); font-weight: 800; }
+    label { display: block; margin-bottom: 8px; font-weight: 700; }
+    input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin-bottom: 16px;
+      padding: 12px;
+      border: 2px solid #3b82f6;
+      border-radius: 12px;
+      background: #eff6ff;
+      text-align: center;
+      font-size: 28px;
+      caret-color: #000;
+    }
+    input:disabled {
+      background: #bfdbfe;
+      -webkit-text-fill-color: #000;
+      opacity: 1;
+    }
+    .feedback { min-height: 32px; margin: 16px 0; font-weight: 700; }
+    .correct, .wrong { padding: 12px; border-radius: 12px; background: #bfdbfe; }
+    .result-score {
+      padding: 16px;
+      border-radius: 14px;
+      background: #93c5fd;
+      font-size: 24px;
+      font-weight: 800;
+    }
+    #loadMessage { white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>구구단 도전!</h1>
+
+    <section id="startScreen">
+      <p>정답을 입력하고 구구단 실력을 확인해 보세요.</p>
+      <p id="loadMessage" role="status">문제를 불러오는 중이에요…</p>
+      <button id="startButton" type="button" disabled>게임 시작</button>
+    </section>
+
+    <section id="gameScreen" hidden>
+      <div class="info">
+        <span id="progress"></span>
+        <span id="score" aria-live="polite"></span>
+      </div>
+      <h2 id="question" class="question"></h2>
+      <form id="answerForm" novalidate>
+        <label for="answer">정답을 입력하세요</label>
+        <input id="answer" type="number" inputmode="numeric" step="1"
+               autocomplete="off" aria-describedby="feedback">
+        <button id="checkButton" type="submit">정답 확인</button>
+      </form>
+      <p id="feedback" class="feedback" role="status"></p>
+      <button id="nextButton" class="accent" type="button" hidden>다음 문제</button>
+    </section>
+
+    <section id="resultScreen" hidden>
+      <h2 id="resultTitle" tabindex="-1">도전 완료!</h2>
+      <p id="resultCount"></p>
+      <p id="resultScore" class="result-score"></p>
+      <p id="encouragement"></p>
+      <button id="restartButton" class="accent" type="button">다시 도전</button>
+    </section>
+  </main>
+
+  <script>
+    const byId = (id) => document.getElementById(id);
+    let allQuestions = [];
+    let gameQuestions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let correctCount = 0;
+    let answered = false;
+
+    function showScreen(id) {
+      ['startScreen', 'gameScreen', 'resultScreen'].forEach(function (name) {
+        byId(name).hidden = name !== id;
+      });
+    }
+
+    function onLoaded(questions) {
+      allQuestions = questions;
+      if (allQuestions.length === 0) {
+        byId('loadMessage').textContent =
+          '아직 사용할 수 있는 문제가 없어요.\n' +
+          '교사 안내: 「문제」 시트를 만들고 A1에 「단」, B1에 「곱하는 수」를 적어 주세요. ' +
+          '2행부터 두 칸 모두 1~9 사이의 정수를 입력하세요. 예: A2는 2, B2는 3. ' +
+          '입력한 뒤 웹앱을 새로고침해 주세요.';
+        return;
+      }
+      byId('loadMessage').textContent =
+        '준비 완료! 이번 게임은 최대 ' + Math.min(10, allQuestions.length) + '문제예요.';
+      byId('startButton').disabled = false;
+    }
+
+    function onLoadFailed(error) {
+      byId('loadMessage').textContent =
+        '문제를 불러오지 못했어요. 연결을 확인하고 페이지를 새로고침해 주세요.\n' +
+        (error && error.message ? error.message : '교사에게 시트 연결 확인을 부탁해 주세요.');
+    }
+
+    function startGame() {
+      if (allQuestions.length === 0) return;
+      // 원본을 복사해 섞으므로 각 행은 한 게임에 한 번만 나옵니다.
+      const shuffled = allQuestions.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      gameQuestions = shuffled.slice(0, 10);
+      currentIndex = 0;
+      score = 0;
+      correctCount = 0;
+      showScreen('gameScreen');
+      showQuestion();
+    }
+
+    function showQuestion() {
+      answered = false;
+      const question = gameQuestions[currentIndex];
+      byId('progress').textContent = '문제 ' + (currentIndex + 1) + ' / ' + gameQuestions.length;
+      byId('score').textContent = '점수 ' + score + '점';
+      byId('question').textContent = question.a + ' × ' + question.b + ' = ?';
+      byId('answer').value = '';
+      byId('answer').disabled = false;
+      byId('checkButton').disabled = false;
+      byId('feedback').textContent = '';
+      byId('feedback').className = 'feedback';
+      byId('nextButton').hidden = true;
+      byId('answer').focus();
+    }
+
+    function checkAnswer(event) {
+      event.preventDefault();
+      // 버튼과 Enter를 여러 번 눌러도 중복 채점하지 않습니다.
+      if (answered) return;
+      const input = byId('answer');
+      if (input.value.trim() === '' || !Number.isInteger(input.valueAsNumber)) {
+        byId('feedback').textContent = '정답을 정수로 입력해 주세요.';
+        input.focus();
+        return;
+      }
+
+      answered = true;
+      const question = gameQuestions[currentIndex];
+      const correctAnswer = question.a * question.b;
+      const isCorrect = input.valueAsNumber === correctAnswer;
+      if (isCorrect) {
+        score += 10;
+        correctCount += 1;
+      }
+      byId('score').textContent = '점수 ' + score + '점';
+      byId('feedback').textContent = isCorrect
+        ? '정답이에요!'
+        : '아쉬워요! 정답은 ' + correctAnswer + '예요.';
+      byId('feedback').className = 'feedback ' + (isCorrect ? 'correct' : 'wrong');
+      input.disabled = true;
+      byId('checkButton').disabled = true;
+      byId('nextButton').textContent = currentIndex === gameQuestions.length - 1
+        ? '결과 보기' : '다음 문제';
+      byId('nextButton').hidden = false;
+      byId('nextButton').focus();
+    }
+
+    function nextQuestion() {
+      if (!answered) return;
+      answered = false;
+      if (currentIndex < gameQuestions.length - 1) {
+        currentIndex += 1;
+        showQuestion();
+        return;
+      }
+      byId('resultCount').textContent = '맞힌 문제: ' + correctCount + ' / ' + gameQuestions.length;
+      byId('resultScore').textContent = '총점: ' + score + ' / ' + (gameQuestions.length * 10) + '점';
+      byId('encouragement').textContent = correctCount === gameQuestions.length
+        ? '모두 맞혔어요! 멋진 구구단 실력이에요!'
+        : '끝까지 도전했어요! 다시 연습하면 더 잘할 수 있어요!';
+      showScreen('resultScreen');
+      byId('resultTitle').focus();
+    }
+
+    byId('startButton').addEventListener('click', startGame);
+    byId('restartButton').addEventListener('click', startGame);
+    byId('answerForm').addEventListener('submit', checkAnswer);
+    byId('nextButton').addEventListener('click', nextQuestion);
+
+    // 처음 열 때 한 번 읽고, 이후 게임은 브라우저에서 진행합니다.
+    google.script.run
+      .withSuccessHandler(onLoaded)
+      .withFailureHandler(onLoadFailed)
+      .getQuestions();
+  </script>
+</body>
+</html>
