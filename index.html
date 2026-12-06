@@ -898,6 +898,9 @@
     .artifact-quick-desc{font-size:.83rem;color:#735c4d;line-height:1.5}
     .artifact-quick-action{flex-shrink:0;background:#975d3e;color:white;border-radius:12px;padding:12px 16px;font-size:.88rem;font-weight:700;white-space:nowrap}
     @media(max-width:540px){.artifact-quick-link{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:14px}.artifact-quick-icon{width:44px;height:44px;flex-basis:44px;font-size:26px}.artifact-quick-action{grid-column:1/-1;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px}.artifact-quick-copy strong{font-size:1.05rem}}
+    /* Separate optional GitHub study from the required workshop materials. */
+    .tab-btn.github-tab:not(.active){border-style:dashed}
+    .tab-btn.github-tab:focus-visible{outline:2px solid currentColor;outline-offset:3px}
   </style>
 </head>
 <body>
@@ -1005,6 +1008,7 @@
         <button type="button" class="tab-btn" data-filter="공통">공통 자료</button>
         <button type="button" class="tab-btn" data-filter="1일차">1일차 (12/8)</button>
         <button type="button" class="tab-btn" data-filter="2일차">2일차 (12/11)</button>
+        <button type="button" class="tab-btn github-tab" data-filter="GitHub 선택 심화">GitHub 선택 심화</button>
       </div>
       <div class="material-grid" id="material-grid"></div>
     </section>
@@ -1467,6 +1471,17 @@
       } catch(error) { codeMessage("다운로드에 실패했습니다. 코드 보기에서 전체 복사를 이용하세요."); }
     }
 
+    // GitHub learning materials belong exclusively to the optional tab.
+    // Do not match repository URLs: ordinary workshop source code is stored on GitHub too.
+    function isGitHubLearningMaterial(m) {
+      return m && (m.session === "GitHub 선택 심화" || /github|깃허브/i.test(String(m.title || "")));
+    }
+    function selectMaterialTab(docs, filter) {
+      if (filter === "GitHub 선택 심화") return docs.filter(isGitHubLearningMaterial);
+      const normal = docs.filter(m => !isGitHubLearningMaterial(m));
+      return filter === "전체" ? normal : normal.filter(m => m.session === filter);
+    }
+
     function renderMaterials(allMaterials) {
       const seen = new Set();
       const docs = allMaterials.filter((m) => {
@@ -1475,13 +1490,13 @@
         const key=String(m.session)+"|"+(id?id[1]:String(m.value||m.title));
         if(seen.has(key))return false;seen.add(key);return true;
       });
-      const filtered = state.materialFilter === "전체"
-        ? docs
-        : docs.filter((m) => m.session === state.materialFilter);
+      const filtered = selectMaterialTab(docs, state.materialFilter);
 
       const grid = $("material-grid");
       if (!filtered.length) {
-        grid.innerHTML = `<div class="empty-box">선택한 회차에 등록된 자료가 아직 없습니다. 드라이브 강의자료 폴더에 파일을 넣으면 자동으로 표시됩니다.</div>`;
+        grid.innerHTML = state.materialFilter === "GitHub 선택 심화"
+          ? `<div class="empty-box">등록된 GitHub 선택 심화 자료가 아직 없습니다.</div>`
+          : `<div class="empty-box">선택한 회차에 등록된 자료가 아직 없습니다. 드라이브 강의자료 폴더에 파일을 넣으면 자동으로 표시됩니다.</div>`;
         return;
       }
 
