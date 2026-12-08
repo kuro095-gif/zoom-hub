@@ -901,6 +901,25 @@
     /* Separate optional GitHub study from the required workshop materials. */
     .tab-btn.github-tab:not(.active){border-style:dashed}
     .tab-btn.github-tab:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+    /* High-visibility Zoom entry and one-touch credential copying. */
+    .zoom-join-panel{margin:20px 0 15px;padding:16px;border:1px solid #b9d0ff;border-radius:19px;background:#eff5ff;box-shadow:0 5px 18px #1556d412}
+    .zoom-join-heading{display:flex;align-items:center;gap:10px;margin-bottom:12px;color:#17336a}
+    .zoom-video-symbol{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;background:#dbe8ff;color:#0b5cff;border-radius:12px}
+    .zoom-join-heading strong{display:block;font-size:1.05rem;line-height:1.4}
+    .zoom-join-heading div>span{display:block;font-size:.78rem;color:#45608e}
+    .zoom-join-panel .zoom-join-button{width:100%;background:#0b5cff;color:#fff;border:1px solid #084bd5;font-size:1.05rem;font-weight:800;min-height:52px;padding:12px 16px;box-shadow:0 4px 12px #0b5cff35}
+    .zoom-join-panel .zoom-join-button:hover{background:#084bd5;color:#fff;transform:translateY(-1px)}
+    .zoom-credentials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+    .zoom-credential{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:10px;border-radius:12px;background:#fff;border:1px solid #dbe5f8}
+    .zoom-credential-value{min-width:0;display:flex;flex-direction:column;gap:2px}
+    .zoom-credential-value>span{font-size:.73rem;color:#53698d}
+    .zoom-credential-value>strong{font-size:.98rem;font-variant-numeric:tabular-nums;letter-spacing:.015em;color:#17336a;overflow-wrap:anywhere}
+    .zoom-join-panel .zoom-copy-btn{flex-shrink:0;border:1px solid #c7d9ff;background:#f2f6ff;color:#174bb0;font-size:.8rem;padding:7px 10px;min-height:38px;border-radius:9px}
+    .zoom-join-panel .zoom-copy-btn:hover{background:#dce9ff}
+    .zoom-join-panel :is(a,button):focus-visible{outline:3px solid #1648b8;outline-offset:3px}
+    .zoom-copy-status{margin:0;color:#365b94;font-size:.77rem;line-height:1.5}
+    .zoom-copy-status:not(:empty){margin-top:8px}
+    @media(max-width:480px){.zoom-join-panel{padding:12px}.zoom-credentials{grid-template-columns:1fr}.zoom-join-panel .zoom-copy-btn{min-height:44px}.zoom-credential-value>strong{font-size:1rem}}
   </style>
 </head>
 <body>
@@ -949,10 +968,19 @@
           </div>
         </div>
 
+        <section class="zoom-join-panel" id="zoom-join-panel" aria-label="Zoom 연수 접속" hidden>
+          <div class="zoom-join-heading"><span class="zoom-video-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg></span><div><strong>Zoom 온라인 연수</strong><span>19:00~21:00 · 회의실 바로 입장</span></div></div>
+          <a class="btn zoom-join-button" id="btn-zoom" href="https://zoom.us/j/3274353517" target="_blank" rel="noopener noreferrer" hidden>Zoom 입장하기 <span aria-hidden="true">↗</span></a>
+          <div class="zoom-credentials" id="zoom-credentials">
+            <div class="zoom-credential"><div class="zoom-credential-value"><span>회의 ID</span><strong id="zoom-meeting-number">327 435 3517</strong></div><button type="button" class="btn zoom-copy-btn" id="zoom-copy-id" aria-label="Zoom 회의 ID 복사">복사</button></div>
+            <div class="zoom-credential"><div class="zoom-credential-value"><span>비밀번호</span><strong id="zoom-meeting-password">1111</strong></div><button type="button" class="btn zoom-copy-btn" id="zoom-copy-password" aria-label="Zoom 회의 비밀번호 복사">복사</button></div>
+          </div>
+          <p id="zoom-copy-status" class="zoom-copy-status" role="status" aria-live="polite"></p>
+        </section>
+
         <div class="hero-actions">
           <a class="btn btn-primary" href="#materials">자료 바로 받기</a>
           <a class="btn btn-secondary" href="#board">파일 공유 게시판</a>
-          <a class="btn btn-secondary" id="btn-zoom" href="#top" target="_blank" rel="noopener" hidden>Zoom 입장</a>
           <a class="btn btn-secondary" id="btn-pre-survey" href="#top" target="_blank" rel="noopener" hidden>사전 설문</a>
           <a class="btn btn-secondary" id="btn-post-survey" href="#top" target="_blank" rel="noopener" hidden>만족도 설문</a>
         </div>
@@ -1258,7 +1286,11 @@
           el.hidden = true;
         }
       };
-      setOptLink("btn-zoom", settings.zoomLink);
+      const zoomLink = settings.zoomLink || (!state.isLiveSynced ? "https://zoom.us/j/3274353517" : "");
+      setOptLink("btn-zoom", zoomLink);
+      $("zoom-join-panel").hidden = $("btn-zoom").hidden;
+      // Only show this meeting's credentials beside a matching meeting link.
+      $("zoom-credentials").hidden = !/\/j\/3274353517(?:[/?#]|$)/.test(zoomLink);
       setOptLink("btn-pre-survey", settings.preSurveyLink);
       setOptLink("btn-post-survey", settings.postSurveyLink);
 
@@ -1905,6 +1937,34 @@
     $("code-dialog-copy").addEventListener("click", () => copyCodeMaterial(activeCodeKey));
     $("code-dialog-download").addEventListener("click", () => downloadCodeMaterial(activeCodeKey));
     $("code-dialog").addEventListener("close", () => {activeCodeKey="";});
+
+    async function copyZoomCredential(text, label, btn) {
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch (err) { /* Clipboard unavailable: try the browser fallback. */ }
+      if (!copied) {
+        const field = document.createElement("textarea");
+        field.value = text;
+        field.readOnly = true;
+        field.style.cssText = "position:fixed;left:0;top:0;opacity:0;width:1px;height:1px;";
+        document.body.appendChild(field);
+        try { field.focus(); field.select(); field.setSelectionRange(0, field.value.length); copied = document.execCommand("copy"); }
+        catch (err) { copied = false; }
+        finally { field.remove(); btn.focus(); }
+      }
+      $("zoom-copy-status").textContent = copied ? label + " 복사 완료!" : "자동 복사가 제한되었습니다. 화면에 표시된 " + label + "을 직접 복사해 주세요.";
+      if (copied) {
+        btn.textContent = "완료 ✓";
+        clearTimeout(btn._zoomTimer);
+        btn._zoomTimer = setTimeout(() => { btn.textContent = "복사"; }, 1800);
+      }
+    }
+    $("zoom-copy-id").addEventListener("click", () => copyZoomCredential($("zoom-meeting-number").textContent.replace(/\s/g,""), "회의 ID", $("zoom-copy-id")));
+    $("zoom-copy-password").addEventListener("click", () => copyZoomCredential($("zoom-meeting-password").textContent.trim(), "비밀번호", $("zoom-copy-password")));
 
     // 이벤트 연결
     $("menu-toggle").addEventListener("click", () => {
